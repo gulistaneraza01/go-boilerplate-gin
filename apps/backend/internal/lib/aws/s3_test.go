@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/config"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/config"
 )
 
 func TestCreatePresignedUploadURLValidation(t *testing.T) {

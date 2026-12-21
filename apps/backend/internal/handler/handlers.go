@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/server"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/service"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/server"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/service"
 )
 
 type Handlers struct {

@@ -1,6 +1,6 @@
 # Go Boilerplate Backend
 
-A production-ready Go backend service built with Echo framework, featuring clean architecture, comprehensive middleware, and modern DevOps practices.
+A production-ready Go backend service built with Gin framework, featuring clean architecture, comprehensive middleware, and modern DevOps practices.
 
 ## Architecture Overview
 
@@ -27,7 +27,7 @@ backend/
 ## Features
 
 ### Core Framework
-- **Echo v4**: High-performance, minimalist web framework
+- **Gin**: High-performance, minimalist web framework
 - **Clean Architecture**: Handlers → Services → Repositories → Models
 - **Dependency Injection**: Constructor-based DI for testability
 

@@ -5,7 +5,7 @@ A production-ready monorepo template for building scalable web applications with
 ## Features
 
 - **Monorepo Structure**: Organized with Turborepo for efficient builds and development
-- **Go Backend**: High-performance REST API with Echo framework
+- **Go Backend**: High-performance REST API with Gin framework
 - **Authentication**: Integrated Clerk SDK for secure user management
 - **Database**: PostgreSQL with migrations and connection pooling
 - **Background Jobs**: Redis-based async job processing with Asynq
@@ -40,7 +40,7 @@ go-boilerplate/
 1. Clone the repository:
 
 ```bash
-git clone https://github.com/gulistaneraza01/go-boilerplate-echo.git
+git clone https://github.com/gulistaneraza01/go-boilerplate-gin.git
 cd go-boilerplate
 ```
 

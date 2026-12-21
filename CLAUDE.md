@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Bun + Turborepo monorepo. The Go backend lives inside it but is **not** a Turbo workspace — it has its own toolchain (`go`, `task`).
 
-- `apps/backend` — Go 1.26 / Echo v4 API (module `github.com/gulistaneraza01/go-boilerplate-echo`)
+- `apps/backend` — Go 1.26 / Gin API (module `github.com/gulistaneraza01/go-boilerplate-gin`)
 - `apps/frontend` — React 19 + Vite + Tailwind v4, Clerk auth, ts-rest client, TanStack Query
 - `packages/zod` — shared zod schemas (`@boilerplate/zod`)
 - `packages/openapi` — ts-rest API contracts + OpenAPI generator (`@boilerplate/openapi`)
@@ -53,7 +53,7 @@ Frontend `dev` waits on `packages/openapi/dist/index.js`, so packages must be bu
 
 **Errors**: return `*errs.HTTPError` (constructors in `internal/errs/types.go`). `GlobalMiddlewares.GlobalErrorHandler` renders every error as the `HTTPError` JSON shape; non-HTTP errors are first passed through `sqlerr.HandleError`, which maps pgx/Postgres errors (unique violation, FK, not found, …) to HTTP errors — so repositories can return raw pgx errors.
 
-**Routing**: `internal/router/router.go` sets global middleware (Recover, rate limit 20 req/s per IP, CORS, secure headers, request ID, New Relic, context logger, request log). System routes (`/status`, `/docs`, `/static`) are in `router/system.go`. A `/api/v1` group is created but currently unused. Protect routes with `middlewares.Auth.RequireAuth` (Clerk JWT; sets `user_id`, `user_role`, `permissions` on the echo context).
+**Routing**: `internal/router/router.go` sets global middleware (Recover, rate limit 20 req/s per IP, CORS, secure headers, request ID, New Relic, context logger, request log). System routes (`/status`, `/docs`, `/static`) are in `router/system.go`. A `/api/v1` group is created but currently unused. Protect routes with `middlewares.Auth.RequireAuth()` (Clerk JWT; sets `user_id`, `user_role`, `permissions` on the gin context).
 
 **Database**: pgx v5 pool (`server.DB.Pool`), no ORM. Migrations are tern SQL files in `internal/database/migrations/`, embedded into the binary and auto-applied at startup outside `local`. Each file needs tern's `---- create above / drop below ----` separator.
 

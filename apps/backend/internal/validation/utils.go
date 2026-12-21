@@ -1,14 +1,16 @@
 package validation
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
 	"reflect"
 	"regexp"
 	"strings"
 
+	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/errs"
-	"github.com/labstack/echo/v4"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/errs"
 )
 
 type Validatable interface {
@@ -26,14 +28,37 @@ func (c CustomValidationErrors) Error() string {
 	return "Validation failed"
 }
 
-func BindAndValidate(c echo.Context, payload Validatable) error {
-	if err := c.Bind(payload); err != nil {
-		message := strings.Split(strings.Split(err.Error(), ",")[1], "message=")[1]
-		return errs.NewBadRequestError(message, false, nil, nil, nil)
+func BindAndValidate(c *gin.Context, payload Validatable) error {
+	if err := c.ShouldBindUri(payload); err != nil {
+		return errs.NewBadRequestError("Invalid request parameters", false, nil, nil, nil)
 	}
 
-	if msg, fieldErrors := validateStruct(payload); fieldErrors != nil {
-		return errs.NewBadRequestError(msg, true, nil, fieldErrors, nil)
+	method := c.Request.Method
+	if method == http.MethodGet || method == http.MethodDelete || method == http.MethodHead {
+		if err := c.ShouldBindQuery(payload); err != nil {
+			return errs.NewBadRequestError("Invalid request parameters", false, nil, nil, nil)
+		}
+	}
+
+	if c.Request.ContentLength != 0 {
+		base, _, _ := strings.Cut(c.Request.Header.Get("Content-Type"), ";")
+		mediaType := strings.TrimSpace(base)
+		switch mediaType {
+		case "application/json", "application/xml", "text/xml", "application/x-www-form-urlencoded", "multipart/form-data":
+			if err := c.ShouldBind(payload); err != nil {
+				return errs.NewBadRequestError("Invalid request payload", false, nil, nil, nil)
+			}
+		default:
+			return &errs.HTTPError{
+				Code:    errs.MakeUpperCaseWithUnderscores(http.StatusText(http.StatusUnsupportedMediaType)),
+				Message: http.StatusText(http.StatusUnsupportedMediaType),
+				Status:  http.StatusUnsupportedMediaType,
+			}
+		}
+	}
+
+	if msg, fieldErrors := validateStruct(payload); msg != "" {
+		return errs.NewBadRequestError(msg, fieldErrors != nil, nil, fieldErrors, nil)
 	}
 
 	return nil
@@ -48,22 +73,24 @@ func validateStruct(v Validatable) (string, []errs.FieldError) {
 
 func extractValidationErrors(err error) (string, []errs.FieldError) {
 	var fieldErrors []errs.FieldError
-	validationErrors, ok := err.(validator.ValidationErrors)
-	if !ok {
-		customValidationErrors := err.(CustomValidationErrors)
-		for _, err := range customValidationErrors {
+	var validationErrors validator.ValidationErrors
+	var customValidationErrors CustomValidationErrors
+
+	switch {
+	case errors.As(err, &validationErrors):
+		for _, fieldErr := range validationErrors {
 			fieldErrors = append(fieldErrors, errs.FieldError{
-				Field: err.Field,
-				Error: err.Message,
+				Field: strings.ToLower(fieldErr.Field()),
+				Error: validationMessage(fieldErr),
 			})
 		}
-	}
-
-	for _, err := range validationErrors {
-		fieldErrors = append(fieldErrors, errs.FieldError{
-			Field: strings.ToLower(err.Field()),
-			Error: validationMessage(err),
-		})
+	case errors.As(err, &customValidationErrors):
+		for _, customErr := range customValidationErrors {
+			fieldErrors = append(fieldErrors, errs.FieldError{
+				Field: customErr.Field,
+				Error: customErr.Message,
+			})
+		}
 	}
 
 	return "Validation failed", fieldErrors

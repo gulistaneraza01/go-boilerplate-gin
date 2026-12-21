@@ -3,10 +3,10 @@ package service
 import (
 	"context"
 
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/lib/aws"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/lib/job"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/repository"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/server"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/lib/aws"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/lib/job"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/repository"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/server"
 )
 
 type Services struct {

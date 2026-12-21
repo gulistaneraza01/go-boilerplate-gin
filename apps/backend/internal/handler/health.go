@@ -2,14 +2,13 @@ package handler
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"time"
 
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/middleware"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/server"
+	"github.com/gin-gonic/gin"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/middleware"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/server"
 
-	"github.com/labstack/echo/v4"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -23,7 +22,7 @@ func NewHealthHandler(s *server.Server) *HealthHandler {
 	}
 }
 
-func (h *HealthHandler) CheckHealth(c echo.Context) error {
+func (h *HealthHandler) CheckHealth(c *gin.Context) {
 	start := time.Now()
 	logger := middleware.GetLogger(c).With().
 		Str("operation", "health_check").
@@ -40,7 +39,7 @@ func (h *HealthHandler) CheckHealth(c echo.Context) error {
 	isHealthy := true
 
 	// Check database connectivity
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 	defer cancel()
 
 	dbStart := time.Now()
@@ -84,7 +83,7 @@ func (h *HealthHandler) CheckHealth(c echo.Context) error {
 			continue
 		}
 
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 		redisStart := time.Now()
 		err := rc.client.Ping(ctx).Err()
 		cancel()
@@ -127,26 +126,15 @@ func (h *HealthHandler) CheckHealth(c echo.Context) error {
 			"error_type":        "overall_unhealthy",
 			"total_duration_ms": time.Since(start).Milliseconds(),
 		})
-		return c.JSON(http.StatusServiceUnavailable, response)
+		c.JSON(http.StatusServiceUnavailable, response)
+		return
 	}
 
 	logger.Info().
 		Dur("total_duration", time.Since(start)).
 		Msg("health check passed")
 
-	err := c.JSON(http.StatusOK, response)
-	if err != nil {
-		logger.Error().Err(err).Msg("failed to write JSON response")
-		h.recordHealthCheckError(map[string]interface{}{
-			"check_type":    "response",
-			"operation":     "health_check",
-			"error_type":    "json_response_error",
-			"error_message": err.Error(),
-		})
-		return fmt.Errorf("failed to write JSON response: %w", err)
-	}
-
-	return nil
+	c.JSON(http.StatusOK, response)
 }
 
 func (h *HealthHandler) recordHealthCheckError(attrs map[string]interface{}) {

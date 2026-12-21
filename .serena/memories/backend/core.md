@@ -14,7 +14,7 @@ config.LoadConfig → logger.NewLoggerService (New Relic) → database.Migrate (
 - KNOWN BUG: wrappers capture a single `req` instance and bind every request into it → data race once used with a pointer Req; allocate a fresh Req per request when first using them.
 - Errors: return `*errs.HTTPError`; `GlobalMiddlewares.GlobalErrorHandler` renders all errors; non-HTTP errors go through `sqlerr.HandleError` (maps pgx/Postgres codes like unique/FK violations, no rows → HTTP errors), so repositories may return raw pgx errors.
 - Middleware order in `router.NewRouter`: Recover first, then rate limiter (20 rps, keyed by IP via `echo.ExtractIPFromXFFHeader` — trusts XFF only from private/loopback proxies), CORS, Secure, RequestID, New Relic, EnhanceTracing, ContextEnhancer, RequestLogger.
-- Auth: `middlewares.Auth.RequireAuth` (Clerk header JWT) sets echo ctx keys `user_id`, `user_role`, `permissions`. Clerk key set in `service.NewAuthService`.
+- Auth: `middlewares.Auth.RequireAuth()` (Clerk header JWT) sets gin ctx keys `user_id`, `user_role`, `permissions`. Clerk key set in `service.NewAuthService`.
 - Routes: system routes `/status`, `/docs`, `/static` in `router/system.go`. `/api/v1` group created but unused. Frontend client calls `${VITE_API_URL}/api<contract path>` → currently mismatched with `/status`.
 
 ## Data

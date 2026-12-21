@@ -1,8 +1,8 @@
 # Tech stack
 
-## Backend (`apps/backend`, module `github.com/gulistaneraza01/go-boilerplate-echo`)
+## Backend (`apps/backend`, module `github.com/gulistaneraza01/go-boilerplate-gin`)
 - Go: go.mod `go 1.26.0` + `toolchain go1.26.6` (pinned toolchain fixes stdlib CVEs; go auto-downloads it).
-- Echo v4, pgx v5 pool (no ORM), tern v2 migrations, Asynq (Redis jobs), go-redis v9, koanf v2 config, go-playground/validator, zerolog, New Relic go-agent v3 (+ nrecho, nrpgx5, nrredis), Clerk SDK v2 (auth), Resend (email), testcontainers-go (tests).
+- Gin, pgx v5 pool (no ORM), tern v2 migrations, Asynq (Redis jobs), go-redis v9, koanf v2 config, go-playground/validator, zerolog, New Relic go-agent v3 (+ nrgin, nrpgx5, nrredis), Clerk SDK v2 (auth), Resend (email), testcontainers-go (tests).
 - Task runner: Taskfile v3 (`task`). Lint: golangci-lint **v2** config (`.golangci.yml`); v1 binaries refuse it.
 
 ## JS (root + `apps/frontend` + `packages/*`)

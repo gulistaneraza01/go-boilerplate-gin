@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/errs"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/errs"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"

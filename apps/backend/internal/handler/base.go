@@ -3,10 +3,10 @@ package handler
 import (
 	"time"
 
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/middleware"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/server"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/validation"
-	"github.com/labstack/echo/v4"
+	"github.com/gin-gonic/gin"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/middleware"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/server"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/validation"
 	"github.com/newrelic/go-agent/v3/integrations/nrpkgerrors"
 	"github.com/newrelic/go-agent/v3/newrelic"
 )
@@ -22,14 +22,14 @@ func NewHandler(s *server.Server) Handler {
 }
 
 // HandlerFunc represents a typed handler function that processes a request and returns a response
-type HandlerFunc[Req validation.Validatable, Res any] func(c echo.Context, req Req) (Res, error)
+type HandlerFunc[Req validation.Validatable, Res any] func(c *gin.Context, req Req) (Res, error)
 
 // HandlerFuncNoContent represents a typed handler function that processes a request without returning content
-type HandlerFuncNoContent[Req validation.Validatable] func(c echo.Context, req Req) error
+type HandlerFuncNoContent[Req validation.Validatable] func(c *gin.Context, req Req) error
 
 // ResponseHandler defines the interface for handling different response types
 type ResponseHandler interface {
-	Handle(c echo.Context, result interface{}) error
+	Handle(c *gin.Context, result interface{})
 	GetOperation() string
 	AddAttributes(txn *newrelic.Transaction, result interface{})
 }
@@ -39,8 +39,8 @@ type JSONResponseHandler struct {
 	status int
 }
 
-func (h JSONResponseHandler) Handle(c echo.Context, result interface{}) error {
-	return c.JSON(h.status, result)
+func (h JSONResponseHandler) Handle(c *gin.Context, result interface{}) {
+	c.JSON(h.status, result)
 }
 
 func (h JSONResponseHandler) GetOperation() string {
@@ -56,8 +56,8 @@ type NoContentResponseHandler struct {
 	status int
 }
 
-func (h NoContentResponseHandler) Handle(c echo.Context, result interface{}) error {
-	return c.NoContent(h.status)
+func (h NoContentResponseHandler) Handle(c *gin.Context, result interface{}) {
+	c.Status(h.status)
 }
 
 func (h NoContentResponseHandler) GetOperation() string {
@@ -75,10 +75,10 @@ type FileResponseHandler struct {
 	contentType string
 }
 
-func (h FileResponseHandler) Handle(c echo.Context, result interface{}) error {
+func (h FileResponseHandler) Handle(c *gin.Context, result interface{}) {
 	data := result.([]byte)
-	c.Response().Header().Set("Content-Disposition", "attachment; filename="+h.filename)
-	return c.Blob(h.status, h.contentType, data)
+	c.Writer.Header().Set("Content-Disposition", "attachment; filename="+h.filename)
+	c.Data(h.status, h.contentType, data)
 }
 
 func (h FileResponseHandler) GetOperation() string {
@@ -98,21 +98,21 @@ func (h FileResponseHandler) AddAttributes(txn *newrelic.Transaction, result int
 
 // handleRequest is the unified handler function that eliminates code duplication
 func handleRequest[Req validation.Validatable](
-	c echo.Context,
+	c *gin.Context,
 	req Req,
-	handler func(c echo.Context, req Req) (interface{}, error),
+	handler func(c *gin.Context, req Req) (interface{}, error),
 	responseHandler ResponseHandler,
 ) error {
 	start := time.Now()
-	method := c.Request().Method
-	path := c.Path()
+	method := c.Request.Method
+	path := c.FullPath()
 	route := path
 
 	// Get New Relic transaction from context
-	txn := newrelic.FromContext(c.Request().Context())
+	txn := newrelic.FromContext(c.Request.Context())
 	if txn != nil {
 		txn.AddAttribute("handler.name", route)
-		// http.method and http.route are already set by nrecho middleware
+		// http.method and http.route are already set by nrgin middleware
 		responseHandler.AddAttributes(txn, nil)
 	}
 
@@ -203,7 +203,8 @@ func handleRequest[Req validation.Validatable](
 		Dur("total_duration", totalDuration).
 		Msg("request completed successfully")
 
-	return responseHandler.Handle(c, result)
+	responseHandler.Handle(c, result)
+	return nil
 }
 
 // Handle wraps a handler with validation, error handling, logging, metrics, and tracing
@@ -212,11 +213,14 @@ func Handle[Req validation.Validatable, Res any](
 	handler HandlerFunc[Req, Res],
 	status int,
 	req Req,
-) echo.HandlerFunc {
-	return func(c echo.Context) error {
-		return handleRequest(c, req, func(c echo.Context, req Req) (interface{}, error) {
+) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if err := handleRequest(c, req, func(c *gin.Context, req Req) (interface{}, error) {
 			return handler(c, req)
-		}, JSONResponseHandler{status: status})
+		}, JSONResponseHandler{status: status}); err != nil {
+			_ = c.Error(err)
+			c.Abort()
+		}
 	}
 }
 
@@ -227,15 +231,18 @@ func HandleFile[Req validation.Validatable](
 	req Req,
 	filename string,
 	contentType string,
-) echo.HandlerFunc {
-	return func(c echo.Context) error {
-		return handleRequest(c, req, func(c echo.Context, req Req) (interface{}, error) {
+) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if err := handleRequest(c, req, func(c *gin.Context, req Req) (interface{}, error) {
 			return handler(c, req)
 		}, FileResponseHandler{
 			status:      status,
 			filename:    filename,
 			contentType: contentType,
-		})
+		}); err != nil {
+			_ = c.Error(err)
+			c.Abort()
+		}
 	}
 }
 
@@ -245,11 +252,14 @@ func HandleNoContent[Req validation.Validatable](
 	handler HandlerFuncNoContent[Req],
 	status int,
 	req Req,
-) echo.HandlerFunc {
-	return func(c echo.Context) error {
-		return handleRequest(c, req, func(c echo.Context, req Req) (interface{}, error) {
+) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if err := handleRequest(c, req, func(c *gin.Context, req Req) (interface{}, error) {
 			err := handler(c, req)
 			return nil, err
-		}, NoContentResponseHandler{status: status})
+		}, NoContentResponseHandler{status: status}); err != nil {
+			_ = c.Error(err)
+			c.Abort()
+		}
 	}
 }

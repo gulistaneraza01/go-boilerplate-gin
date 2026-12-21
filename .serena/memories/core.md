@@ -1,9 +1,9 @@
-# go-boilerplate-echo — core
+# go-boilerplate-gin — core
 
 Bun + Turborepo monorepo; Go backend lives inside but is NOT a turbo/bun workspace (own toolchain: `go`, `task`).
 
 ## Source map
-- `apps/backend` — Go/Echo REST API. Layering, wiring, config, errors, jobs, DB: `mem:backend/core`
+- `apps/backend` — Go/Gin REST API. Layering, wiring, config, errors, jobs, DB: `mem:backend/core`
 - `apps/frontend` — React 19 + Vite SPA; `packages/{zod,openapi,emails}` shared TS packages. Package roles, contract→docs flow, email template pipeline, zod pin: `mem:js/core`
 - Stack/version pins and why they can't be bumped: `mem:tech_stack`
 - Commands (run, build, migrate, gen, export): `mem:suggested_commands`

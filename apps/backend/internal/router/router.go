@@ -1,58 +1,61 @@
 package router
 
 import (
+	"fmt"
 	"net/http"
 
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/handler"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/middleware"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/server"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/service"
-	"github.com/labstack/echo/v4"
-	echoMiddleware "github.com/labstack/echo/v4/middleware"
+	"github.com/gin-gonic/gin"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/errs"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/handler"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/middleware"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/server"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/service"
 	"golang.org/x/time/rate"
 )
 
-func NewRouter(s *server.Server, h *handler.Handlers, services *service.Services) *echo.Echo {
+func NewRouter(s *server.Server, h *handler.Handlers, services *service.Services) *gin.Engine {
 	middlewares := middleware.NewMiddlewares(s)
 
-	router := echo.New()
+	if s.Config.Primary.Env != "local" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+	router := gin.New()
+	router.RedirectTrailingSlash = false
+	router.HandleMethodNotAllowed = true
 
-	router.HTTPErrorHandler = middlewares.Global.GlobalErrorHandler
+	// Trust forwarded IP headers only from loopback/private-network proxies, so
+	// direct clients can't spoof their IP to dodge the rate limiter.
+	if err := router.SetTrustedProxies([]string{
+		"127.0.0.1", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
+	}); err != nil {
+		panic(fmt.Errorf("failed to configure trusted proxies: %w", err))
+	}
 
-	// Trust X-Forwarded-For only from loopback/private-network proxies, so clients
-	// can't spoof their IP to dodge the rate limiter
-	router.IPExtractor = echo.ExtractIPFromXFFHeader()
-
-	// global middlewares
 	router.Use(
 		middlewares.Global.Recover(),
-		echoMiddleware.RateLimiterWithConfig(echoMiddleware.RateLimiterConfig{
-			Store: echoMiddleware.NewRateLimiterMemoryStore(rate.Limit(20)),
-			DenyHandler: func(c echo.Context, identifier string, err error) error {
-				// Record rate limit hit metrics
-				if rateLimitMiddleware := middlewares.RateLimit; rateLimitMiddleware != nil {
-					rateLimitMiddleware.RecordRateLimitHit(c.Path())
-				}
-
-				s.Logger.Warn().
-					Str("request_id", middleware.GetRequestID(c)).
-					Str("identifier", identifier).
-					Str("path", c.Path()).
-					Str("method", c.Request().Method).
-					Str("ip", c.RealIP()).
-					Msg("rate limit exceeded")
-
-				return echo.NewHTTPError(http.StatusTooManyRequests, "Rate limit exceeded")
-			},
-		}),
-		middlewares.Global.CORS(),
-		middlewares.Global.Secure(),
 		middleware.RequestID(),
 		middlewares.Tracing.NewRelicMiddleware(),
-		middlewares.Tracing.EnhanceTracing(),
 		middlewares.ContextEnhancer.EnhanceContext(),
 		middlewares.Global.RequestLogger(),
+		middlewares.Tracing.EnhanceTracing(),
+		middlewares.Global.ErrorHandler(),
+		middlewares.RateLimit.Limit(rate.Limit(20)),
+		middlewares.Global.CORS(),
+		middlewares.Global.Secure(),
 	)
+
+	router.NoRoute(func(c *gin.Context) {
+		_ = c.Error(errs.NewNotFoundError("Route not found", false, nil))
+		c.Abort()
+	})
+	router.NoMethod(func(c *gin.Context) {
+		_ = c.Error(&errs.HTTPError{
+			Code:    errs.MakeUpperCaseWithUnderscores(http.StatusText(http.StatusMethodNotAllowed)),
+			Message: http.StatusText(http.StatusMethodNotAllowed),
+			Status:  http.StatusMethodNotAllowed,
+		})
+		c.Abort()
+	})
 
 	// register system routes
 	registerSystemRoutes(router, h)

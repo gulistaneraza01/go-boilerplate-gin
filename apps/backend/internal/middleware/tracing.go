@@ -1,12 +1,12 @@
 package middleware
 
 import (
-	"github.com/labstack/echo/v4"
-	"github.com/newrelic/go-agent/v3/integrations/nrecho-v4"
+	"github.com/gin-gonic/gin"
+	"github.com/newrelic/go-agent/v3/integrations/nrgin"
 	"github.com/newrelic/go-agent/v3/integrations/nrpkgerrors"
 	"github.com/newrelic/go-agent/v3/newrelic"
 
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/server"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/server"
 )
 
 type TracingMiddleware struct {
@@ -21,54 +21,42 @@ func NewTracingMiddleware(s *server.Server, nrApp *newrelic.Application) *Tracin
 	}
 }
 
-// NewRelicMiddleware returns the New Relic middleware for Echo
-func (tm *TracingMiddleware) NewRelicMiddleware() echo.MiddlewareFunc {
+// NewRelicMiddleware returns the New Relic middleware for Gin.
+func (tm *TracingMiddleware) NewRelicMiddleware() gin.HandlerFunc {
 	if tm.nrApp == nil {
-		// Return a no-op middleware if New Relic is not initialized
-		return func(next echo.HandlerFunc) echo.HandlerFunc {
-			return next
+		return func(c *gin.Context) {
+			c.Next()
 		}
 	}
-	return nrecho.Middleware(tm.nrApp)
+	return nrgin.Middleware(tm.nrApp)
 }
 
-// EnhanceTracing adds custom attributes to New Relic transactions
-func (tm *TracingMiddleware) EnhanceTracing() echo.MiddlewareFunc {
-	return func(next echo.HandlerFunc) echo.HandlerFunc {
-		return func(c echo.Context) error {
-			// Get New Relic transaction from context
-			txn := newrelic.FromContext(c.Request().Context())
-			if txn == nil {
-				return next(c)
-			}
-
-			// service.name and service.environment are already set in logger and New Relic config
-			txn.AddAttribute("http.real_ip", c.RealIP())
-			txn.AddAttribute("http.user_agent", c.Request().UserAgent())
-
-			// Add request ID if available
-			if requestID := GetRequestID(c); requestID != "" {
-				txn.AddAttribute("request.id", requestID)
-			}
-
-			// Add user context if available
-			if userID := c.Get("user_id"); userID != nil {
-				if userIDStr, ok := userID.(string); ok {
-					txn.AddAttribute("user.id", userIDStr)
-				}
-			}
-
-			// Execute next handler
-			err := next(c)
-			// Record error if any with enhanced stack traces
-			if err != nil {
-				txn.NoticeError(nrpkgerrors.Wrap(err))
-			}
-
-			// Add response status
-			txn.AddAttribute("http.status_code", c.Response().Status)
-
-			return err
+// EnhanceTracing adds custom attributes to New Relic transactions.
+func (tm *TracingMiddleware) EnhanceTracing() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		txn := newrelic.FromContext(c.Request.Context())
+		if txn == nil {
+			c.Next()
+			return
 		}
+
+		txn.AddAttribute("http.real_ip", c.ClientIP())
+		txn.AddAttribute("http.user_agent", c.Request.UserAgent())
+
+		if requestID := GetRequestID(c); requestID != "" {
+			txn.AddAttribute("request.id", requestID)
+		}
+		if userID, ok := c.Get(UserIDKey); ok {
+			if userIDStr, ok := userID.(string); ok {
+				txn.AddAttribute("user.id", userIDStr)
+			}
+		}
+
+		c.Next()
+
+		if len(c.Errors) > 0 {
+			txn.NoticeError(nrpkgerrors.Wrap(c.Errors.Last().Err))
+		}
+		txn.AddAttribute("http.status_code", c.Writer.Status())
 	}
 }

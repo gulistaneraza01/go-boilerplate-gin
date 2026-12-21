@@ -9,14 +9,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/config"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/database"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/handler"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/logger"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/repository"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/router"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/server"
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/service"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/config"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/database"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/handler"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/logger"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/repository"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/router"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/server"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/service"
 )
 
 const DefaultContextTimeout = 30

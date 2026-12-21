@@ -1,12 +1,11 @@
 package router
 
 import (
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/handler"
-
-	"github.com/labstack/echo/v4"
+	"github.com/gin-gonic/gin"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/handler"
 )
 
-func registerSystemRoutes(r *echo.Echo, h *handler.Handlers) {
+func registerSystemRoutes(r *gin.Engine, h *handler.Handlers) {
 	r.GET("/status", h.Health.CheckHealth)
 
 	r.Static("/static", "static")

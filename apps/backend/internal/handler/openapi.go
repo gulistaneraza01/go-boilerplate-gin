@@ -5,9 +5,8 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/gulistaneraza01/go-boilerplate-echo/internal/server"
-
-	"github.com/labstack/echo/v4"
+	"github.com/gin-gonic/gin"
+	"github.com/gulistaneraza01/go-boilerplate-gin/internal/server"
 )
 
 type OpenAPIHandler struct {
@@ -20,19 +19,14 @@ func NewOpenAPIHandler(s *server.Server) *OpenAPIHandler {
 	}
 }
 
-func (h *OpenAPIHandler) ServeOpenAPIUI(c echo.Context) error {
+func (h *OpenAPIHandler) ServeOpenAPIUI(c *gin.Context) {
 	templateBytes, err := os.ReadFile("static/openapi.html")
-	c.Response().Header().Set("Cache-Control", "no-cache")
+	c.Writer.Header().Set("Cache-Control", "no-cache")
 	if err != nil {
-		return fmt.Errorf("failed to read OpenAPI UI template: %w", err)
+		_ = c.Error(fmt.Errorf("failed to read OpenAPI UI template: %w", err))
+		c.Abort()
+		return
 	}
 
-	templateString := string(templateBytes)
-
-	err = c.HTML(http.StatusOK, templateString)
-	if err != nil {
-		return fmt.Errorf("failed to write HTML response: %w", err)
-	}
-
-	return nil
+	c.Data(http.StatusOK, "text/html; charset=utf-8", templateBytes)
 }
